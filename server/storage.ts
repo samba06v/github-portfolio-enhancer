@@ -20,7 +20,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async createAnalysis(data: InsertAnalysis): Promise<Analysis> {
-    const [result] = await db.insert(analyses).values(data).returning();
+    const [result] = await db.insert(analyses).values([data]).returning();
     return result;
   }
 
