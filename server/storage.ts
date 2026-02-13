@@ -1,38 +1,32 @@
-import { type User, type InsertUser } from "@shared/schema";
-import { randomUUID } from "crypto";
-
-// modify the interface with any CRUD methods
-// you might need
+import { db } from "./db";
+import { analyses, type InsertAnalysis, type Analysis } from "@shared/schema";
+import { eq, desc } from "drizzle-orm";
 
 export interface IStorage {
-  getUser(id: string): Promise<User | undefined>;
-  getUserByUsername(username: string): Promise<User | undefined>;
-  createUser(user: InsertUser): Promise<User>;
+  getAnalyses(): Promise<Analysis[]>;
+  getAnalysis(id: number): Promise<Analysis | undefined>;
+  createAnalysis(data: InsertAnalysis): Promise<Analysis>;
+  deleteAnalysis(id: number): Promise<void>;
 }
 
-export class MemStorage implements IStorage {
-  private users: Map<string, User>;
-
-  constructor() {
-    this.users = new Map();
+export class DatabaseStorage implements IStorage {
+  async getAnalyses(): Promise<Analysis[]> {
+    return await db.select().from(analyses).orderBy(desc(analyses.analyzedAt)).limit(20);
   }
 
-  async getUser(id: string): Promise<User | undefined> {
-    return this.users.get(id);
+  async getAnalysis(id: number): Promise<Analysis | undefined> {
+    const [result] = await db.select().from(analyses).where(eq(analyses.id, id));
+    return result;
   }
 
-  async getUserByUsername(username: string): Promise<User | undefined> {
-    return Array.from(this.users.values()).find(
-      (user) => user.username === username,
-    );
+  async createAnalysis(data: InsertAnalysis): Promise<Analysis> {
+    const [result] = await db.insert(analyses).values(data).returning();
+    return result;
   }
 
-  async createUser(insertUser: InsertUser): Promise<User> {
-    const id = randomUUID();
-    const user: User = { ...insertUser, id };
-    this.users.set(id, user);
-    return user;
+  async deleteAnalysis(id: number): Promise<void> {
+    await db.delete(analyses).where(eq(analyses.id, id));
   }
 }
 
-export const storage = new MemStorage();
+export const storage = new DatabaseStorage();
