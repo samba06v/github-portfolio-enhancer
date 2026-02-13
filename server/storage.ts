@@ -1,6 +1,4 @@
-import { db } from "./db";
-import { analyses, type InsertAnalysis, type Analysis } from "@shared/schema";
-import { eq, desc } from "drizzle-orm";
+import type { InsertAnalysis, Analysis } from "@shared/schema";
 
 export interface IStorage {
   getAnalyses(): Promise<Analysis[]>;
@@ -9,24 +7,41 @@ export interface IStorage {
   deleteAnalysis(id: number): Promise<void>;
 }
 
-export class DatabaseStorage implements IStorage {
+export class MemoryStorage implements IStorage {
+  private analyses: Analysis[] = [];
+  private nextId = 1;
+
   async getAnalyses(): Promise<Analysis[]> {
-    return await db.select().from(analyses).orderBy(desc(analyses.analyzedAt)).limit(20);
+    return [...this.analyses].sort(
+      (a, b) =>
+        new Date(b.analyzedAt!).getTime() - new Date(a.analyzedAt!).getTime()
+    ).slice(0, 20);
   }
 
   async getAnalysis(id: number): Promise<Analysis | undefined> {
-    const [result] = await db.select().from(analyses).where(eq(analyses.id, id));
-    return result;
+    return this.analyses.find((a) => a.id === id);
   }
 
   async createAnalysis(data: InsertAnalysis): Promise<Analysis> {
-    const [result] = await db.insert(analyses).values([data]).returning();
-    return result;
+    const analysis: Analysis = {
+      ...data,
+      id: this.nextId++,
+      analyzedAt: new Date(),
+      publicRepos: data.publicRepos ?? 0,
+      followers: data.followers ?? 0,
+      following: data.following ?? 0,
+      avatarUrl: data.avatarUrl ?? null,
+      profileUrl: data.profileUrl ?? null,
+      name: data.name ?? null,
+      bio: data.bio ?? null,
+    };
+    this.analyses.push(analysis);
+    return analysis;
   }
 
   async deleteAnalysis(id: number): Promise<void> {
-    await db.delete(analyses).where(eq(analyses.id, id));
+    this.analyses = this.analyses.filter((a) => a.id !== id);
   }
 }
 
-export const storage = new DatabaseStorage();
+export const storage = new MemoryStorage();

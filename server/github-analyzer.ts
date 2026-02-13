@@ -40,6 +40,10 @@ async function fetchGitHub(url: string): Promise<any> {
     Accept: "application/vnd.github.v3+json",
     "User-Agent": "GitHub-Portfolio-Analyzer",
   };
+  const token = process.env.GITHUB_TOKEN;
+  if (token) {
+    headers.Authorization = `token ${token}`;
+  }
   const res = await fetch(url, { headers });
   if (!res.ok) {
     if (res.status === 404) throw new Error("GitHub user not found");
